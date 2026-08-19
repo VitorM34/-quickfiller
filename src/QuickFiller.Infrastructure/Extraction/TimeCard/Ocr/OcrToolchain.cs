@@ -39,7 +39,10 @@ public sealed class OcrToolchain
             File.WriteAllBytes(pdfPath, pdfBytes);
 
             var prefix = Path.Combine(workDir.FullName, "page");
-            RunProcess("pdftoppm", ["-r", "300", "-png", pdfPath, prefix]);
+            // 300dpi era mais preciso, mas rasterizar+OCR fica muito lento em CPU limitada
+            // (Render free tier, 0.1 CPU) - 200dpi corta o tempo de forma significativa sem
+            // perder a legibilidade do layout "Ponto Eletronico" (texto grande, tabela simples).
+            RunProcess("pdftoppm", ["-r", "200", "-png", pdfPath, prefix]);
 
             var pageFiles = Directory.GetFiles(workDir.FullName, "page-*.png")
                 .Select(f => new { Path = f, Num = int.Parse(TrailingNumber.Match(Path.GetFileNameWithoutExtension(f)).Value) })

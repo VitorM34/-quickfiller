@@ -596,7 +596,7 @@ button.secondary:hover:not(:disabled) {
 }
 
 .time-input {
-  width: 76px !important;
+  width: 100px !important;
 }
 
 .date-input {

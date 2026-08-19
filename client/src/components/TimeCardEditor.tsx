@@ -106,6 +106,7 @@ export function TimeCardEditor({ value, onChange }: Props) {
                           <option value="OUT">Saída</option>
                         </select>
                         <input
+                          type="time"
                           className="time-input"
                           value={punch.time_hhmm}
                           onChange={(e) =>
