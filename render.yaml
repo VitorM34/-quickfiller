@@ -1,0 +1,19 @@
+services:
+  - type: web
+    name: quickfiller-vitorm34-api
+    env: docker
+    plan: free
+    dockerfilePath: src/QuickFiller.Api/Dockerfile
+    dockerContext: .
+    healthCheckPath: /healthz
+    envVars:
+      - key: ASPNETCORE_URLS
+        value: http://+:8080
+
+  - type: web
+    name: quickfiller-vitorm34-client
+    env: docker
+    plan: free
+    dockerfilePath: client/Dockerfile
+    dockerContext: client
+    healthCheckPath: /
