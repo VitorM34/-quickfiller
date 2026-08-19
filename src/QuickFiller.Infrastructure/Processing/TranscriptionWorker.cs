@@ -42,10 +42,23 @@ public sealed class TranscriptionWorker : BackgroundService
             return;
         }
 
+        var kind = transcription.Kind;
+
         try
         {
-            var value = await _extractor.ExtractAsync(pdf, transcription.Kind, cancellationToken);
-            await _store.UpdateAsync(transcription.Complete(value.GetRawText()), cancellationToken);
+            var value = await _extractor.ExtractAsync(pdf, kind, cancellationToken);
+
+            // Reler o estado atual antes de gravar: se o tipo mudou enquanto essa extracao
+            // rodava (usuario trocou cartao-ponto/holerite e reenfileirou pelo endpoint de
+            // tipo), esse job ficou obsoleto - descarta o resultado em vez de sobrescrever o
+            // job mais novo (que ja esta rodando ou ja terminou com o tipo correto).
+            var current = await _store.GetAsync(id, cancellationToken);
+            if (current is null || current.Kind != kind)
+            {
+                return;
+            }
+
+            await _store.UpdateAsync(current.Complete(value.GetRawText()), cancellationToken);
         }
         catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested)
         {
@@ -54,7 +67,12 @@ public sealed class TranscriptionWorker : BackgroundService
         catch (Exception exception)
         {
             _logger.LogError(exception, "Failed to process transcription {TranscriptionId}.", id);
-            await _store.UpdateAsync(transcription.Fail("Falha ao processar o documento."), cancellationToken);
+
+            var current = await _store.GetAsync(id, cancellationToken);
+            if (current is not null && current.Kind == kind)
+            {
+                await _store.UpdateAsync(current.Fail("Falha ao processar o documento."), cancellationToken);
+            }
         }
     }
 }

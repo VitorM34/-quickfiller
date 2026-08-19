@@ -22,7 +22,9 @@ public static class InfrastructureServiceCollectionExtensions
         services.AddSingleton<ISpreadsheetExportService, SpreadsheetExportService>();
         services.AddSingleton<SubmitTranscription>();
         services.AddSingleton<GetTranscription>();
+        services.AddSingleton<GetTranscriptionPdf>();
         services.AddSingleton<UpdateTranscription>();
+        services.AddSingleton<ChangeTranscriptionTipo>();
         services.AddSingleton<ExportTranscriptionSpreadsheet>();
         services.AddHostedService<TranscriptionWorker>();
         return services;

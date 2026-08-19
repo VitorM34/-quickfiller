@@ -22,10 +22,7 @@ public static class PayslipWarnings
         return current.Year != expected.Year || current.Month != expected.Month;
     }
 
-    /// <summary>
-    /// "Nunca invente um valor": qualquer "?" (marcado por caractere no momento da extracao)
-    /// em qualquer coluna da pagina precisa destacar a linha pro usuario revisar.
-    /// </summary>
+    /// <summary>Qualquer "?" (caractere ilegível na extração) em qualquer coluna destaca a linha.</summary>
     public static bool HasUncertainty(IEnumerable<string> rawValues) =>
         rawValues.Any(v => v.Contains('?'));
 }

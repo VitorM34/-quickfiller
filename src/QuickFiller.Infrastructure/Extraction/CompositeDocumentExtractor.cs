@@ -8,13 +8,8 @@ using QuickFiller.Infrastructure.Extraction.TimeCard.Ocr;
 namespace QuickFiller.Infrastructure.Extraction;
 
 /// <summary>
-/// Escolhe o extrator real quando ja existe suporte pro layout. Para cartao de ponto, tenta
-/// primeiro o texto direto (<see cref="SiponTimeCardExtractor"/>, rapido, layout SIPON); se
-/// nenhuma pagina retornar dias (sinal de PDF sem camada de texto real), tenta o fallback OCR
-/// (<see cref="OcrTimeCardExtractor"/>). Se nem OCR reconhecer o layout, ou os binarios de OCR
-/// nao estiverem disponiveis no ambiente, mantem o resultado vazio honesto (pages/days vazios)
-/// em vez de inventar dados — por isso o `_fallback` (FakeDocumentExtractor) nunca e chamado
-/// hoje pelos dois DocumentKind existentes; so sobra pra um terceiro tipo hipotetico futuro.
+/// Para cartão de ponto, tenta primeiro o texto direto (<see cref="SiponTimeCardExtractor"/>);
+/// se nenhuma página retornar dias, cai no fallback OCR (<see cref="OcrTimeCardExtractor"/>).
 /// </summary>
 public sealed class CompositeDocumentExtractor : IDocumentExtractor
 {

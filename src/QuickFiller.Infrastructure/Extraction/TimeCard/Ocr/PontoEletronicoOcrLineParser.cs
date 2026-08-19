@@ -5,19 +5,10 @@ using QuickFiller.Application.Contracts.TimeCard;
 namespace QuickFiller.Infrastructure.Extraction.TimeCard.Ocr;
 
 /// <summary>
-/// Parser para o layout "Ponto Eletronico" (cabecalho "Mes/Ano", tabela com colunas
-/// Dia | Entrada Saida | Intervalo 1 | Intervalo 2 | Intervalo 3 | ...), usado em
-/// time-card-02.pdf. Esse PDF nao tem camada de texto real (glifos vetoriais — 0 caracteres
-/// extraiveis via PdfPig), entao esse parser roda sobre o texto que sai do OCR
-/// (<see cref="OcrToolchain"/>), nao sobre o PDF diretamente.
-///
-/// Diferente do SIPON (time-card-01), aqui "Entrada Saida" e o par (primeira batida do dia,
-/// ultima batida do dia) e cada "Intervalo N" e uma pausa no meio — as colunas nao estao em
-/// ordem cronologica na tabela. Em vez de tentar reconhecer cada coluna individualmente (fragil
-/// contra ruido de OCR: tracos, pipes de grade reconhecidos como texto, "—" no lugar de "-"),
-/// o parser extrai todos os tokens HH:MM da linha e ordena por horario — isso reconstroi a
-/// ordem cronologica real (Entrada, Intervalo1-saida, Intervalo1-volta, ..., Saida) sem
-/// depender da posicao de cada coluna.
+/// Parser para o layout "Ponto Eletronico" (time-card-02.pdf, sem camada de texto real),
+/// que roda sobre o texto do OCR (<see cref="OcrToolchain"/>). As colunas "Entrada Saida" e
+/// "Intervalo N" nao estao em ordem cronologica na tabela, entao em vez de mapear cada coluna
+/// o parser extrai todos os tokens HH:MM da linha e ordena por horario.
 /// </summary>
 public static class PontoEletronicoOcrLineParser
 {

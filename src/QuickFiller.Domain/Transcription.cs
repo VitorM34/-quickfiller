@@ -1,18 +1,5 @@
 namespace QuickFiller.Domain;
 
-public enum DocumentKind
-{
-    TimeCard,
-    Payslip
-}
-
-public enum TranscriptionStatus
-{
-    Processing,
-    Completed,
-    Failed
-}
-
 public sealed record Transcription(
     string Id,
     DocumentKind Kind,
@@ -38,4 +25,7 @@ public sealed record Transcription(
 
         return this with { ValueJson = valueJson };
     }
+
+    public Transcription Restart(DocumentKind kind) =>
+        this with { Kind = kind, Status = TranscriptionStatus.Processing, Error = null, ValueJson = null };
 }

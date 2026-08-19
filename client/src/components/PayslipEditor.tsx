@@ -25,6 +25,17 @@ export function PayslipEditor({ value, onChange }: Props) {
     onChange({ ...value, pages });
   }
 
+  if (value.pages.length === 0) {
+    return (
+      <p className="pdf-preview-missing">
+        Não foi possível extrair dados deste holerite automaticamente (provavelmente um documento
+        escaneado sem camada de texto reconhecível). Esta é uma limitação conhecida do extrator
+        para este tipo de documento — o PDF original continua disponível ao lado para conferência
+        manual.
+      </p>
+    );
+  }
+
   return (
     <>
       {value.pages.map((page, pageIndex) => {

@@ -4,16 +4,9 @@ using QuickFiller.Application.Contracts.TimeCard;
 namespace QuickFiller.Infrastructure.Extraction.TimeCard.Ocr;
 
 /// <summary>
-/// Fallback usado quando <see cref="SiponTimeCardExtractor"/> (texto direto via PdfPig) nao
-/// encontra nenhum dia em nenhuma pagina — sinal de que o PDF nao tem camada de texto real
-/// (glifos vetoriais ou scan raster puro, ver PROCESSO.md item 4). Rasteriza cada pagina e
-/// roda OCR (<see cref="OcrToolchain"/>), depois tenta os parsers de layout conhecidos.
-///
-/// Hoje so existe um parser (<see cref="PontoEletronicoOcrLineParser"/>, layout de
-/// time-card-02). Se nenhum parser reconhecer o layout — caso de time-card-04, onde o PDF e um
-/// scan degradado e o proprio OCR produz texto ilegivel/sem estrutura — devolve null. Quem
-/// chama mantem entao o resultado vazio honesto (pages/days vazios) em vez de inventar dados a
-/// partir de um OCR sem confianca.
+/// Fallback usado quando <see cref="SiponTimeCardExtractor"/> nao encontra nenhum dia (PDF sem
+/// camada de texto real). Rasteriza e roda OCR (<see cref="OcrToolchain"/>); se nenhum parser
+/// conhecido reconhecer o layout, devolve null em vez de inventar dados.
 /// </summary>
 public sealed class OcrTimeCardExtractor
 {

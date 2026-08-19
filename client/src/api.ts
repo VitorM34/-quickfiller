@@ -6,8 +6,7 @@ import type {
   PayslipValue,
 } from "./types";
 
-// Em dev, o vite.config.ts faz proxy de /api para a API .NET (http://localhost:8080).
-// Em producao (Docker), o Nginx do container do client faz o mesmo proxy.
+// Proxied para a API .NET pelo vite.config.ts em dev e pelo Nginx do client em produção.
 const BASE_URL = "/api/transcricoes";
 
 export async function submitTranscription(
@@ -31,14 +30,40 @@ export async function submitTranscription(
   return (await response.json()) as SubmitTranscriptionResponse;
 }
 
+// Erro tipado pra distinguir "documento não existe mais" (404, id órfão) de outras falhas.
+export class TranscriptionNotFoundError extends Error {
+  constructor(id: string) {
+    super(`Transcricao ${id} nao encontrada (HTTP 404).`);
+    this.name = "TranscriptionNotFoundError";
+  }
+}
+
 export async function getTranscription(id: string): Promise<TranscriptionResponse> {
   const response = await fetch(`${BASE_URL}/${id}`);
+
+  if (response.status === 404) {
+    throw new TranscriptionNotFoundError(id);
+  }
 
   if (!response.ok) {
     throw new Error(`Falha ao consultar transcricao (HTTP ${response.status}).`);
   }
 
   return (await response.json()) as TranscriptionResponse;
+}
+
+export async function getTranscriptionPdf(id: string): Promise<Blob | null> {
+  const response = await fetch(`${BASE_URL}/${id}/pdf`);
+
+  if (response.status === 404) {
+    return null;
+  }
+
+  if (!response.ok) {
+    throw new Error(`Falha ao buscar PDF (HTTP ${response.status}).`);
+  }
+
+  return await response.blob();
 }
 
 export async function updateTranscription(
@@ -54,6 +79,24 @@ export async function updateTranscription(
   if (!response.ok) {
     const body = await safeJson(response);
     throw new Error(body?.erro ?? `Falha ao salvar alteracoes (HTTP ${response.status}).`);
+  }
+
+  return (await response.json()) as TranscriptionResponse;
+}
+
+export async function changeTranscriptionTipo(
+  id: string,
+  tipo: DocumentTipo,
+): Promise<TranscriptionResponse> {
+  const response = await fetch(`${BASE_URL}/${id}/tipo`, {
+    method: "PUT",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ tipo }),
+  });
+
+  if (!response.ok) {
+    const body = await safeJson(response);
+    throw new Error(body?.erro ?? `Falha ao trocar o tipo do documento (HTTP ${response.status}).`);
   }
 
   return (await response.json()) as TranscriptionResponse;

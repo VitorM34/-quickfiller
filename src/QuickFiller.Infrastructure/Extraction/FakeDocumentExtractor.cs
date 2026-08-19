@@ -31,7 +31,7 @@ public sealed class FakeDocumentExtractor : IDocumentExtractor
         CancellationToken cancellationToken)
     {
         _ = pdfBytes;
-        // Delay so GET can observe processando before the fake payload lands.
+        // Atraso proposital pra dar tempo do GET observar o status "processando" antes do valor falso chegar.
         if (_delay > TimeSpan.Zero)
         {
             await Task.Delay(_delay, cancellationToken);

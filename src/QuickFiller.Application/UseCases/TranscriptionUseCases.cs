@@ -9,8 +9,6 @@ namespace QuickFiller.Application.UseCases;
 
 public sealed class SubmitTranscription
 {
-    // Limite operacional de upload: PDFs de holerite/ponto de uso real ficam bem abaixo disso;
-    // 20MB da folga generosa pra digitalizacoes escaneadas sem deixar o servico aberto a abuso.
     public const long MaxFileSizeBytes = 20 * 1024 * 1024;
 
     private static readonly byte[] PdfMagicBytes = "%PDF-"u8.ToArray();
@@ -32,14 +30,14 @@ public sealed class SubmitTranscription
         if (!TranscriptionMapping.TryParseTipo(tipo, out var kind))
         {
             return SubmitTranscriptionResult.Invalid(
-                $"tipo must be '{TranscriptionContract.TipoCartaoPonto}' or '{TranscriptionContract.TipoHolerite}'.");
+                $"tipo deve ser '{TranscriptionContract.TipoCartaoPonto}' ou '{TranscriptionContract.TipoHolerite}'.");
         }
 
         using var buffer = new MemoryStream();
         await pdf.CopyToAsync(buffer, cancellationToken);
         if (buffer.Length == 0)
         {
-            return SubmitTranscriptionResult.Invalid("arquivo is required.");
+            return SubmitTranscriptionResult.Invalid("arquivo e obrigatorio.");
         }
 
         if (buffer.Length > MaxFileSizeBytes)
@@ -61,9 +59,6 @@ public sealed class SubmitTranscription
         return SubmitTranscriptionResult.Accepted(id);
     }
 
-    // "Nunca invente um valor" tambem vale pro upload: nao tenta processar bytes que nem
-    // comecam com a assinatura de PDF (%PDF-) em vez de deixar isso estourar la na frente
-    // como um erro de parsing confuso.
     private static bool LooksLikePdf(byte[] bytes)
     {
         if (bytes.Length < PdfMagicBytes.Length)
@@ -119,6 +114,83 @@ public sealed class GetTranscription
             transcription.Error,
             value);
     }
+}
+
+public sealed class GetTranscriptionPdf
+{
+    private readonly ITranscriptionStore _store;
+
+    public GetTranscriptionPdf(ITranscriptionStore store)
+    {
+        _store = store;
+    }
+
+    public Task<byte[]?> ExecuteAsync(string id, CancellationToken cancellationToken) =>
+        _store.GetPdfAsync(id, cancellationToken);
+}
+
+// Reprocessa os bytes já guardados com outro tipo, sem exigir reenvio do arquivo.
+public sealed class ChangeTranscriptionTipo
+{
+    private readonly ITranscriptionStore _store;
+    private readonly IProcessingQueue _queue;
+
+    public ChangeTranscriptionTipo(ITranscriptionStore store, IProcessingQueue queue)
+    {
+        _store = store;
+        _queue = queue;
+    }
+
+    public async Task<ChangeTranscriptionTipoResult> ExecuteAsync(
+        string id,
+        string? tipo,
+        CancellationToken cancellationToken)
+    {
+        if (!TranscriptionMapping.TryParseTipo(tipo, out var kind))
+        {
+            return ChangeTranscriptionTipoResult.Invalid(
+                $"tipo deve ser '{TranscriptionContract.TipoCartaoPonto}' ou '{TranscriptionContract.TipoHolerite}'.");
+        }
+
+        var transcription = await _store.GetAsync(id, cancellationToken);
+        if (transcription is null)
+        {
+            return ChangeTranscriptionTipoResult.NotFound();
+        }
+
+        var pdfBytes = await _store.GetPdfAsync(id, cancellationToken);
+        if (pdfBytes is null)
+        {
+            return ChangeTranscriptionTipoResult.NotFound();
+        }
+
+        var restarted = transcription.Restart(kind);
+        await _store.UpdateAsync(restarted, cancellationToken);
+        await _queue.EnqueueAsync(id, cancellationToken);
+        return ChangeTranscriptionTipoResult.Ok(GetTranscription.ToResponse(restarted));
+    }
+}
+
+public sealed record ChangeTranscriptionTipoResult(
+    ChangeTranscriptionTipoStatus Status,
+    TranscriptionResponse? Response,
+    string? Error)
+{
+    public static ChangeTranscriptionTipoResult NotFound() =>
+        new(ChangeTranscriptionTipoStatus.NotFound, null, null);
+
+    public static ChangeTranscriptionTipoResult Invalid(string error) =>
+        new(ChangeTranscriptionTipoStatus.Invalid, null, error);
+
+    public static ChangeTranscriptionTipoResult Ok(TranscriptionResponse response) =>
+        new(ChangeTranscriptionTipoStatus.Updated, response, null);
+}
+
+public enum ChangeTranscriptionTipoStatus
+{
+    NotFound,
+    Invalid,
+    Updated
 }
 
 public sealed class UpdateTranscription

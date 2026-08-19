@@ -87,7 +87,7 @@ public sealed class PayslipWarningsTests
     }
 
     [Fact]
-    public void MesmaCompetenciaRepetidaNaoQuebraSequencia()
+    public void Repeating_the_same_competency_does_not_break_the_sequence()
     {
         // payroll-02: MÊS e ACERTO viram duas entradas em pages[] com a mesma competência.
         var mes = MonthCompetency.Parse("2018", "08");

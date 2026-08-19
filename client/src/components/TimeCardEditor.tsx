@@ -70,6 +70,7 @@ export function TimeCardEditor({ value, onChange }: Props) {
                 <td>{page.page}</td>
                 <td>
                   <input
+                    className="date-input"
                     value={day.date_raw}
                     onChange={(e) =>
                       updateDay(pageIndex, dayIndex, (d) => ({ ...d, date_raw: e.target.value }))
@@ -89,8 +90,8 @@ export function TimeCardEditor({ value, onChange }: Props) {
                             }))
                           }
                         >
-                          <option value="IN">IN</option>
-                          <option value="OUT">OUT</option>
+                          <option value="IN">Entrada</option>
+                          <option value="OUT">Saída</option>
                         </select>
                         <input
                           className="time-input"

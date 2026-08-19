@@ -1,8 +1,5 @@
-// Porta fiel da logica de avisos do backend (src/QuickFiller.Domain/BrazilianDate.cs e
-// src/QuickFiller.Domain/Warnings/*.cs). O contrato HTTP nao inclui avisos na resposta (o
-// campo "value" e so os dados extraidos), entao a mesma logica de dominio e reimplementada
-// aqui e usada tanto para destacar linhas na tabela de revisao quanto para gerar a planilha
-// exportada - uma unica fonte de verdade do lado do cliente.
+// Porta da lógica de avisos do backend (QuickFiller.Domain/Warnings) - o contrato HTTP não
+// inclui avisos na resposta, então é reimplementada aqui pra destacar linhas e gerar a planilha.
 
 export interface BrazilianDate {
   day: number;

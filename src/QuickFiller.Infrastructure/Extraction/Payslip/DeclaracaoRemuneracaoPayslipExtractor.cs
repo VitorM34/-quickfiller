@@ -7,10 +7,9 @@ using UglyToad.PdfPig.Content;
 namespace QuickFiller.Infrastructure.Extraction.Payslip;
 
 /// <summary>
-/// Layout "Declaração Remuneração - Folha de Pagamento" (payroll-02): cada página pode ter
-/// dois blocos com a mesma competência ("Folha de Pagamento: MÊS" e "... : ACERTO"). Os dois
-/// viram entradas separadas em pages[] porque compartilham codigos de verba (ex: 875) com
-/// valores diferentes - misturar num fields[] so quebraria a matriz da planilha.
+/// Layout "Declaração Remuneração - Folha de Pagamento" (payroll-02). Cada página pode ter
+/// dois blocos da mesma competência ("MÊS" e "ACERTO"); viram entradas separadas em pages[]
+/// porque compartilham códigos de verba com valores diferentes.
 /// </summary>
 public sealed class DeclaracaoRemuneracaoPayslipExtractor
 {
@@ -46,10 +45,8 @@ public sealed class DeclaracaoRemuneracaoPayslipExtractor
     }
 
     /// <summary>
-    /// payroll-02 tem layout multi-coluna onde a ordem do content stream do PDF nao segue a
-    /// ordem visual (ContentOrderTextExtractor embaralha valor/label/codigo). Reconstruimos as
-    /// linhas agrupando palavras por Y (linha visual) e ordenando por X (esquerda->direita),
-    /// que reproduz a ordem de leitura correta.
+    /// A ordem do content stream do PDF nao segue a ordem visual (layout multi-coluna), entao
+    /// agrupa palavras por Y (linha) e ordena por X (esquerda->direita) pra reconstruir a leitura.
     /// </summary>
     private static List<string> BuildReadingOrderLines(Page page)
     {

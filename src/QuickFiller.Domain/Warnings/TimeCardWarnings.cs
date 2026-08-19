@@ -21,11 +21,7 @@ public static class TimeCardWarnings
 
     private static int Ordinal(BrazilianDate date) => date.Year * 10000 + date.Month * 100 + date.Day;
 
-    /// <summary>
-    /// "Nunca invente um valor": quando um caractere nao deu pra ler com seguranca, o
-    /// extrator grava "?" no lugar dele (por caractere, nao a linha inteira). Uma linha com
-    /// qualquer "?" precisa ser destacada pro usuario revisar antes de confiar no dado.
-    /// </summary>
+    /// <summary>Linha com "?" (caractere ilegível na extração) precisa ser destacada pro usuário revisar.</summary>
     public static bool HasUncertainty(string dateRaw, IEnumerable<string> timeRaws) =>
         dateRaw.Contains('?') || timeRaws.Any(t => t.Contains('?'));
 }

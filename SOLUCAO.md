@@ -56,7 +56,9 @@ automatizada: a fidelidade ao contrato e a corretude das regras de aviso.
 ```
 POST   /api/transcricoes                    multipart/form-data (arquivo, tipo) → 202 { id }
 GET    /api/transcricoes/{id}               → 200 { id, tipo, status, erro, value }
+GET    /api/transcricoes/{id}/pdf           → 200 application/pdf (bytes originais) ou 404
 PUT    /api/transcricoes/{id}               { value } → 200 com o value atualizado
+PUT    /api/transcricoes/{id}/tipo          { tipo } → 200, reprocessa com o novo tipo
 GET    /api/transcricoes/{id}/planilha      ?formato=xlsx|csv|json (padrão xlsx) → arquivo
 GET    /healthz                             → 200 (liveness, usado pelo Docker/orquestrador)
 ```
@@ -68,6 +70,30 @@ correções já persistidas via `PUT`) — não do que está só na tela do nave
 "Baixar planilha" no client salva a edição corrente antes de disparar o download, garantindo que
 o arquivo baixado reflita o que o usuário revisou. Retorna 404 se o `id` não existe e 409 se a
 transcrição ainda está `processando` (mesmo padrão de status do `PUT`).
+
+`GET .../pdf` devolve os bytes originais do PDF enviado (`InMemoryTranscriptionStore` já guardava
+esses bytes desde o início, ao lado da transcrição — só não havia rota HTTP pra buscá-los). Isso
+existe pra reabrir um documento a partir do histórico (sidebar do client, ou `?id=` na URL após
+F5) sem precisar do `File` original em memória no navegador — sem esse endpoint, reabrir um
+documento antigo mostrava a tabela editável mas sem a prévia do PDF ao lado.
+
+`PUT .../tipo` reprocessa o mesmo PDF já salvo com um `tipo` diferente, sem reenviar o arquivo —
+pensado pro caso de o usuário selecionar o tipo errado no envio (a extração roda para o tipo
+declarado; declarar holerite como cartão de ponto, por exemplo, produz uma tabela vazia, porque
+o extrator de cartão de ponto não reconhece o layout de holerite). O caso de uso
+(`ChangeTranscriptionTipo`) reaproveita `Transcription.Restart(kind)` — volta o `status` para
+`processando`, limpa `value`/`erro` e reenfileira o mesmo `id` em `IProcessingQueue`, do mesmo
+jeito que o envio inicial. Retorna 404 se o `id` não existe (ou os bytes do PDF não estão mais no
+store) e 400 se `tipo` for inválido.
+
+**Cuidado de concorrência**: como a fila (`ChannelProcessingQueue`) é single-consumer e FIFO, se
+o `PUT .../tipo` chegar enquanto o job de processamento original ainda está rodando, os dois jobs
+ficam na fila em sequência — o antigo (com o tipo errado) processa primeiro e só depois o novo
+(com o tipo corrigido) roda, então o `status` pode continuar `processando` por alguns segundos a
+mais do que o normal (a duração do job antigo, que às vezes cai no fallback de OCR, mais lento).
+`TranscriptionWorker.ProcessAsync` relê o estado atual antes de gravar o resultado de cada job e
+descarta silenciosamente o resultado se o `Kind` mudou enquanto a extração rodava — isso evita
+que o job antigo sobrescreva o resultado (ou o `tipo`) do job novo depois que ele já rodou.
 
 Os DTOs em `src/QuickFiller.Application/Contracts/**` usam `[JsonPropertyName]` explícito e
 `PropertyNamingPolicy = null` para garantir snake_case literal, sem depender de convenção
@@ -231,16 +257,23 @@ React 19 + TypeScript + Vite. Fluxo:
 1. `UploadForm` — seleciona tipo + arquivo PDF, `POST /api/transcricoes`.
 2. Polling (`setTimeout` a cada 1.5s) em `GET /api/transcricoes/{id}` até status sair de
    `processando`.
-3. `PdfPreview` — mostra o PDF ao lado da tabela usando um *object URL* do próprio `File`
-   selecionado no upload (a API não expõe endpoint de download do PDF original — o contrato
-   fixo só define POST/GET/PUT de transcrição — então o preview reaproveita o arquivo que já
-   está em memória no navegador).
+3. `PdfPreview` — mostra o PDF ao lado da tabela usando um *object URL*. No upload, usa o próprio
+   `File` selecionado (não precisa de round-trip com o servidor). Ao reabrir um documento do
+   histórico (sidebar ou `?id=` na URL), o `File` original não existe mais em memória — o client
+   busca os bytes via `GET /api/transcricoes/{id}/pdf` e usa o `Blob` da resposta (o componente
+   aceita `Blob` em vez de só `File`, já que `File` é um `Blob`, então não quebra o caminho de
+   upload). Se o `id` for órfão (store em memória que não sobreviveu a um restart da API), o
+   fetch volta 404 e a tabela continua editável com uma mensagem explicando que só a prévia não
+   está disponível.
 4. `TimeCardEditor` / `PayslipEditor` — tabela editável (inputs controlados), com linhas
    destacadas em amarelo quando algum aviso se aplica.
 5. "Salvar alterações" → `PUT /api/transcricoes/{id}`.
 6. "Baixar planilha" → salva a edição corrente (`PUT`, mesmo que "Salvar alterações" não tenha
    sido clicado) e então baixa `GET /api/transcricoes/{id}/planilha?formato=xlsx` — o arquivo é
    sempre gerado no servidor, o cliente só dispara o download (`client/src/export.ts`).
+7. Seletor "Tipo" na barra de ações da revisão → `PUT /api/transcricoes/{id}/tipo`, pro caso de
+   o usuário ter escolhido o tipo errado no upload. Volta o `status` pra `processando` e refaz o
+   polling até a nova extração terminar, sem precisar reenviar o arquivo.
 
 Holerite é editado como matriz na tela: uma linha por competência (página), uma coluna por
 código de verba único no documento — o mesmo motivo que levou à decisão de MÊS/ACERTO como

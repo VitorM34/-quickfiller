@@ -11,11 +11,8 @@ using QuickFiller.Domain.Warnings;
 namespace QuickFiller.Infrastructure.Export;
 
 /// <summary>
-/// Gera a planilha final (GET /api/transcricoes/:id/planilha) a partir do valor ja corrigido
-/// pelo usuario. Colunas e cores seguem o contrato literal do desafio: cabecalho #173772,
-/// aviso leve (avulso/incerto) em amarelo #FFF3CD, aviso grave (fora de sequencia) em vermelho
-/// #F8D7DA com borda esquerda #DC3545 - vermelho tem prioridade sobre amarelo quando os dois
-/// se aplicam na mesma linha.
+/// Gera a planilha final a partir do valor já revisado. Cores seguem o contrato do desafio:
+/// amarelo (#FFF3CD) para aviso leve, vermelho (#F8D7DA) para grave — vermelho tem prioridade.
 /// </summary>
 public sealed class SpreadsheetExportService : ISpreadsheetExportService
 {
@@ -51,14 +48,13 @@ public sealed class SpreadsheetExportService : ISpreadsheetExportService
             ?? new TimeCardValue([]);
 
         var allDays = timeCard.Pages.SelectMany(p => p.Days).ToList();
-        var maxEntradas = allDays.Max(d => d.Punches.Count(p => p.Kind == TranscriptionContract.PunchIn), 0);
-        var maxSaidas = allDays.Max(d => d.Punches.Count(p => p.Kind == TranscriptionContract.PunchOut), 0);
+        var maxCheckIns = allDays.Max(d => d.Punches.Count(p => p.Kind == TranscriptionContract.PunchIn), 0);
+        var maxCheckOuts = allDays.Max(d => d.Punches.Count(p => p.Kind == TranscriptionContract.PunchOut), 0);
         // Pares Entrada/Saida seguem o dia com mais batidas, pra nao truncar nenhum valor real.
         var maxPunches = allDays.Max(d => d.Punches.Count, 0);
-        var maxPairs = new[] { maxEntradas, maxSaidas, (maxPunches + 1) / 2 }.Max();
+        var maxPairs = new[] { maxCheckIns, maxCheckOuts, (maxPunches + 1) / 2 }.Max();
 
-        // Contrato literal: "Data, seguida de Entrada 1, Saida 1, Entrada 2, Saida 2, ...
-        // alternando" - colunas intercaladas por par, nao agrupadas por tipo.
+        // Colunas intercaladas por par (Entrada 1, Saida 1, Entrada 2, ...), nao agrupadas por tipo.
         var headers = new List<string> { "Data" };
         for (var i = 1; i <= maxPairs; i++)
         {
@@ -81,19 +77,19 @@ public sealed class SpreadsheetExportService : ISpreadsheetExportService
                 previous = current;
             }
 
-            var entradas = new string[maxPairs];
-            var saidas = new string[maxPairs];
-            var nextEntrada = 0;
-            var nextSaida = 0;
+            var checkIns = new string[maxPairs];
+            var checkOuts = new string[maxPairs];
+            var nextCheckIn = 0;
+            var nextCheckOut = 0;
             foreach (var punch in day.Punches)
             {
-                if (punch.Kind == TranscriptionContract.PunchIn && nextEntrada < maxPairs)
+                if (punch.Kind == TranscriptionContract.PunchIn && nextCheckIn < maxPairs)
                 {
-                    entradas[nextEntrada++] = punch.TimeRaw;
+                    checkIns[nextCheckIn++] = punch.TimeRaw;
                 }
-                else if (punch.Kind == TranscriptionContract.PunchOut && nextSaida < maxPairs)
+                else if (punch.Kind == TranscriptionContract.PunchOut && nextCheckOut < maxPairs)
                 {
-                    saidas[nextSaida++] = punch.TimeRaw;
+                    checkOuts[nextCheckOut++] = punch.TimeRaw;
                 }
             }
 
@@ -105,8 +101,8 @@ public sealed class SpreadsheetExportService : ISpreadsheetExportService
             var values = new List<string> { day.DateRaw };
             for (var i = 0; i < maxPairs; i++)
             {
-                values.Add(entradas[i] ?? string.Empty);
-                values.Add(saidas[i] ?? string.Empty);
+                values.Add(checkIns[i] ?? string.Empty);
+                values.Add(checkOuts[i] ?? string.Empty);
             }
 
             values.Add(string.Join(" | ", warnings));

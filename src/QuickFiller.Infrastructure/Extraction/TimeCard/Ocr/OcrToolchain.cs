@@ -4,27 +4,21 @@ using System.Text.RegularExpressions;
 namespace QuickFiller.Infrastructure.Extraction.TimeCard.Ocr;
 
 /// <summary>
-/// Shell-out para poppler (pdftoppm) + tesseract. Nao existe binding nativo .NET que faca as
-/// duas coisas de forma simples e sem depender de binarios PDFium platform-specific dentro do
-/// pacote NuGet; usar os binarios de linha de comando tem a vantagem de serem os mesmos em dev
-/// (brew install poppler tesseract tesseract-lang) e em produção (apt-get install
-/// poppler-utils tesseract-ocr tesseract-ocr-por no Dockerfile, mesma base Debian da imagem
-/// aspnet:10.0), sem exigir compilar/vendorizar nada.
-///
-/// Degrada com graca: se os binarios nao estiverem no PATH (ex.: rodando `dotnet test` numa
-/// maquina sem as ferramentas instaladas), <see cref="IsAvailable"/> retorna false e quem
-/// chama mantem o resultado vazio honesto em vez de quebrar o fluxo de processamento.
+/// Shell-out para poppler (pdftoppm) + tesseract: evita depender de binarios PDFium
+/// platform-specific e usa as mesmas ferramentas de linha de comando em dev e produção.
+/// Se os binarios nao estiverem no PATH, <see cref="IsAvailable"/> retorna false.
 /// </summary>
 public sealed class OcrToolchain
 {
     private static readonly Regex TrailingNumber = new(@"\d+$", RegexOptions.Compiled);
 
+    // Evita que um binario externo travado deixe a transcricao presa em "processando" pra sempre.
+    private const int ProcessTimeoutMs = 60_000;
+
     public bool IsAvailable() => ExistsOnPath("pdftoppm") && ExistsOnPath("tesseract");
 
     /// <summary>
-    /// Rasteriza cada pagina do PDF em PNG (300dpi — resolucao suficiente pra OCR de tabelas
-    /// com fonte pequena, testado manualmente contra os PDFs de exemplo) e roda tesseract em
-    /// modo --psm 6 (bloco uniforme de texto) em cada uma, na ordem das paginas.
+    /// Rasteriza cada pagina do PDF em PNG (300dpi) e roda tesseract (--psm 6) em cada uma.
     /// </summary>
     public IReadOnlyList<string> RasterizeAndReadText(byte[] pdfBytes, string language = "por")
     {
@@ -59,8 +53,23 @@ public sealed class OcrToolchain
             }
             catch
             {
-                // Best-effort: limpeza de temp nao deve derrubar a extracao.
+                // best-effort: limpeza de temp nao deve derrubar a extracao.
             }
+        }
+    }
+
+    private static void TryKill(Process process)
+    {
+        try
+        {
+            if (!process.HasExited)
+            {
+                process.Kill(entireProcessTree: true);
+            }
+        }
+        catch
+        {
+            // best-effort: deixa a excecao de timeout seguir.
         }
     }
 
@@ -87,9 +96,21 @@ public sealed class OcrToolchain
         }
 
         using var process = Process.Start(psi) ?? throw new InvalidOperationException($"Falha ao iniciar {fileName}");
-        var stdout = process.StandardOutput.ReadToEnd();
-        var stderr = process.StandardError.ReadToEnd();
-        process.WaitForExit();
+
+        // Le stdout/stderr em paralelo: ReadToEnd() sincrono de um so pipe pode deadlockar se
+        // o outro encher o buffer do SO e o processo filho travar tentando escrever nele.
+        var stdoutTask = process.StandardOutput.ReadToEndAsync();
+        var stderrTask = process.StandardError.ReadToEndAsync();
+
+        if (!process.WaitForExit(ProcessTimeoutMs))
+        {
+            TryKill(process);
+            throw new InvalidOperationException($"{fileName} excedeu o tempo limite ({ProcessTimeoutMs}ms) e foi encerrado.");
+        }
+
+        Task.WaitAll(stdoutTask, stderrTask);
+        var stdout = stdoutTask.Result;
+        var stderr = stderrTask.Result;
 
         if (process.ExitCode != 0)
         {

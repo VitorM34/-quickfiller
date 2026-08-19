@@ -285,3 +285,48 @@ usuário pode olhar uma planilha sem nenhuma linha amarela de "valor incerto" e 
 erradamente, que tudo foi lido com certeza absoluta — quando na verdade só significa que a
 detecção de incerteza nunca dispara. É uma lacuna que preferi documentar às claras (aqui e em
 `SOLUCAO.md`) a deixar implícita atrás de um "todos os testes passam".
+
+## 14. Duas funcionalidades adicionadas depois da entrega inicial, e um bug de condição de corrida encontrado e corrigido durante o teste manual
+
+Depois da primeira rodada de validação, uso real da aplicação (reabrir documentos do histórico,
+errar o tipo no upload de propósito) revelou duas lacunas de UX que viraram funcionalidades novas:
+
+1. **PDF sumia ao reabrir um documento do histórico.** O `InMemoryTranscriptionStore` já
+   guardava os bytes do PDF original desde o início (`GetPdfAsync` existia na interface), mas
+   nenhuma rota HTTP expunha esses bytes — o client só tinha o PDF em memória quando vinha de um
+   upload recém-feito (`File` do input). Reabrir pelo `?id=` da URL (F5) ou pela lista de
+   recentes na sidebar perdia a prévia. Corrigido adicionando `GET .../{id}/pdf` e trocando o
+   componente `PdfPreview` de `File` para `Blob` (compatível, já que `File` estende `Blob`).
+   Validado com `curl` comparando os bytes baixados via `diff` contra o arquivo original (idêntico
+   byte a byte) e testando o caso 404 (id inexistente).
+
+2. **Tipo do documento errado no upload não tinha correção sem reenviar o arquivo.** Se o usuário
+   selecionasse "cartão de ponto" pra um holerite (ou vice-versa), a extração rodava pro tipo
+   errado e voltava tabela vazia — sem opção de corrigir além de reenviar o PDF do zero. Adicionei
+   `PUT .../{id}/tipo`, que reaproveita o PDF já salvo e reenfileira o processamento com o novo
+   tipo (`Transcription.Restart`), mais um seletor no client.
+
+   **Bug real encontrado durante o teste manual desta funcionalidade**: testando via `curl` a
+   sequência "enviar com tipo errado → trocar tipo logo em seguida, enquanto o processamento
+   original ainda podia estar rodando", o resultado final voltava com o `tipo` **revertido** pro
+   valor errado — o job antigo (que tinha capturado o `Kind` no início da sua execução) sobrescrevia
+   o resultado do job novo depois que a troca de tipo já tinha sido salva, porque `TranscriptionWorker`
+   gravava o resultado usando o snapshot de `Transcription` lido no começo do processamento, sem
+   reler o estado atual antes de escrever. Corrigido fazendo `ProcessAsync` reler o registro do
+   `store` imediatamente antes de gravar `Complete`/`Fail`, e descartar o resultado se o `Kind`
+   não bater mais com o que foi capturado no início — o job desatualizado simplesmente não escreve
+   nada, em vez de vencer a corrida por sorte de timing.
+
+   Depois dessa correção, um novo teste da mesma sequência mostrou o `status` preso em
+   `processando` por vários segundos a mais do que o esperado — investigado via `docker logs`
+   (sem warning/erro nenhum registrado) e via espera prolongada do polling: não era travamento,
+   era o comportamento esperado de uma fila `single-consumer` FIFO (`ChannelProcessingQueue`) — o
+   job antigo (rodando com o tipo errado, que nesse PDF caiu no fallback de OCR, mais lento) ainda
+   não tinha terminado quando o job novo foi enfileirado, então o job novo simplesmente esperou a
+   vez. Terminou em ~11s no total, com o `tipo` e os dados finais corretos. Registrado em
+   `SOLUCAO.md` como um trade-off consciente (a fila é sequencial por simplicidade; sob uma troca
+   de tipo em cima de um job lento, o usuário vê "processando" por mais tempo do que o normal, mas
+   nunca vê dado errado ou corrompido).
+
+   `dotnet test` (58/58) e o smoke test de todo o fluxo (`docker compose up --build`) foram
+   revalidados depois da correção.

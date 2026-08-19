@@ -1,5 +1,4 @@
-// Espelha literalmente o contrato JSON do backend (snake_case, string vs number).
-// Qualquer mudança aqui precisa ser espelhada nos DTOs em src/QuickFiller.Application/Contracts.
+// Espelha o contrato JSON do backend (src/QuickFiller.Application/Contracts).
 
 export type DocumentTipo = "cartao-ponto" | "holerite";
 

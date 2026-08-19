@@ -11,18 +11,24 @@ public sealed class TranscricoesController : ControllerBase
 {
     private readonly SubmitTranscription _submit;
     private readonly GetTranscription _get;
+    private readonly GetTranscriptionPdf _getPdf;
     private readonly UpdateTranscription _update;
+    private readonly ChangeTranscriptionTipo _changeTipo;
     private readonly ExportTranscriptionSpreadsheet _exportSpreadsheet;
 
     public TranscricoesController(
         SubmitTranscription submit,
         GetTranscription get,
+        GetTranscriptionPdf getPdf,
         UpdateTranscription update,
+        ChangeTranscriptionTipo changeTipo,
         ExportTranscriptionSpreadsheet exportSpreadsheet)
     {
         _submit = submit;
         _get = get;
+        _getPdf = getPdf;
         _update = update;
+        _changeTipo = changeTipo;
         _exportSpreadsheet = exportSpreadsheet;
     }
 
@@ -38,7 +44,7 @@ public sealed class TranscricoesController : ControllerBase
     {
         if (arquivo is null || arquivo.Length == 0)
         {
-            return BadRequest(new { erro = "arquivo is required." });
+            return BadRequest(new { erro = "arquivo e obrigatorio." });
         }
 
         await using var stream = arquivo.OpenReadStream();
@@ -61,6 +67,13 @@ public sealed class TranscricoesController : ControllerBase
         return response is null ? NotFound() : Ok(response);
     }
 
+    [HttpGet("{id}/pdf")]
+    public async Task<IActionResult> Pdf(string id, CancellationToken cancellationToken)
+    {
+        var pdfBytes = await _getPdf.ExecuteAsync(id, cancellationToken);
+        return pdfBytes is null ? NotFound() : File(pdfBytes, "application/pdf");
+    }
+
     [HttpPut("{id}")]
     [ProducesResponseType(typeof(TranscriptionResponse), StatusCodes.Status200OK)]
     public async Task<IActionResult> Update(
@@ -72,8 +85,25 @@ public sealed class TranscricoesController : ControllerBase
         return result.Status switch
         {
             UpdateTranscriptionStatus.NotFound => NotFound(),
-            UpdateTranscriptionStatus.Conflict => Conflict(new { erro = "Transcription is not ready to edit." }),
+            UpdateTranscriptionStatus.Conflict => Conflict(new { erro = "Transcricao ainda nao esta pronta para edicao." }),
             UpdateTranscriptionStatus.Updated => Ok(result.Response),
+            _ => StatusCode(StatusCodes.Status500InternalServerError)
+        };
+    }
+
+    [HttpPut("{id}/tipo")]
+    [ProducesResponseType(typeof(TranscriptionResponse), StatusCodes.Status200OK)]
+    public async Task<IActionResult> Tipo(
+        string id,
+        [FromBody] ChangeTranscriptionTipoRequest request,
+        CancellationToken cancellationToken)
+    {
+        var result = await _changeTipo.ExecuteAsync(id, request.Tipo, cancellationToken);
+        return result.Status switch
+        {
+            ChangeTranscriptionTipoStatus.NotFound => NotFound(),
+            ChangeTranscriptionTipoStatus.Invalid => BadRequest(new { erro = result.Error }),
+            ChangeTranscriptionTipoStatus.Updated => Ok(result.Response),
             _ => StatusCode(StatusCodes.Status500InternalServerError)
         };
     }
@@ -86,7 +116,7 @@ public sealed class TranscricoesController : ControllerBase
     {
         if (!TryParseFormato(formato, out var parsedFormato))
         {
-            return BadRequest(new { erro = "formato must be 'xlsx', 'csv' or 'json'." });
+            return BadRequest(new { erro = "formato deve ser 'xlsx', 'csv' ou 'json'." });
         }
 
         var result = await _exportSpreadsheet.ExecuteAsync(id, parsedFormato, cancellationToken);
@@ -95,7 +125,7 @@ public sealed class TranscricoesController : ControllerBase
             case ExportTranscriptionSpreadsheetStatus.NotFound:
                 return NotFound();
             case ExportTranscriptionSpreadsheetStatus.Conflict:
-                return Conflict(new { erro = "Transcription is not ready for export yet." });
+                return Conflict(new { erro = "Transcricao ainda nao esta pronta para exportacao." });
             case ExportTranscriptionSpreadsheetStatus.Exported:
                 var file = result.File!;
                 return File(file.Content, file.ContentType, file.FileName);

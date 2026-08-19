@@ -394,6 +394,14 @@ button.secondary:hover:not(:disabled) {
   border-radius: var(--radius);
   box-shadow: var(--shadow);
   padding: 8px;
+  position: sticky;
+  top: 32px;
+}
+
+@media (max-width: 960px) {
+  .review-pdf {
+    position: static;
+  }
 }
 
 .pdf-preview {
@@ -411,7 +419,8 @@ button.secondary:hover:not(:disabled) {
   box-shadow: var(--shadow);
   padding: 18px 20px;
   max-height: 88vh;
-  overflow: auto;
+  display: flex;
+  flex-direction: column;
 }
 
 .review-actions {
@@ -419,17 +428,30 @@ button.secondary:hover:not(:disabled) {
   gap: 12px;
   align-items: center;
   margin-bottom: 16px;
-  position: sticky;
-  top: 0;
-  background: var(--surface);
-  padding-bottom: 4px;
-  z-index: 2;
+  flex-shrink: 0;
+}
+
+/* Área de scroll isolada da tabela: evita colisão de "position: sticky" com .review-actions. */
+.editor-table-scroll {
+  overflow: auto;
+  flex: 1;
+  min-height: 0;
 }
 
 .save-message {
   font-size: 13px;
   color: var(--success);
   font-weight: 500;
+}
+
+.tipo-switch {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  margin-left: auto;
+  font-size: 13px;
+  font-weight: 500;
+  color: var(--text-muted);
 }
 
 .editor-table {
@@ -479,6 +501,10 @@ button.secondary:hover:not(:disabled) {
   background: var(--warning-bg) !important;
 }
 
+.warnings-cell {
+  min-width: 180px;
+}
+
 .warning-tag {
   display: inline-block;
   background: #fde68a;
@@ -506,7 +532,7 @@ button.secondary:hover:not(:disabled) {
 }
 
 .punch-row select {
-  width: 70px;
+  width: 92px;
 }
 
 .punch-row button {
@@ -537,6 +563,10 @@ button.secondary:hover:not(:disabled) {
 
 .time-input {
   width: 76px !important;
+}
+
+.date-input {
+  min-width: 100px;
 }
 
 .payslip-page {
