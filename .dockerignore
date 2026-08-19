@@ -1,0 +1,12 @@
+**/bin/
+**/obj/
+**/.git/
+**/.vs/
+**/.idea/
+**/.DS_Store
+**/node_modules/
+exemplos/
+data/
+*.md
+.env
+.env.*

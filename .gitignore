@@ -1,0 +1,39 @@
+## Build
+[Bb]in/
+[Oo]bj/
+[Oo]ut/
+artifacts/
+
+## IDE
+.vs/
+.idea/
+*.user
+*.suo
+*.userosscache
+*.sln.docstates
+.vscode/*
+!.vscode/extensions.json
+
+## OS
+.DS_Store
+Thumbs.db
+
+## Secrets / local data
+.env
+.env.*
+!.env.example
+data/
+*.db
+*.db-shm
+*.db-wal
+
+## Node (frontend na etapa 6)
+node_modules/
+dist/
+.vite/
+
+## Test / coverage
+TestResults/
+coverage/
+*.trx
+*.coverage
