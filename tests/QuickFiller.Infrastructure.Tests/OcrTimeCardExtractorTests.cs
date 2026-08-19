@@ -1,4 +1,5 @@
 using System.Text.Json;
+using Microsoft.Extensions.Logging.Abstractions;
 using QuickFiller.Infrastructure.Extraction.TimeCard.Ocr;
 
 namespace QuickFiller.Infrastructure.Tests;
@@ -17,9 +18,9 @@ namespace QuickFiller.Infrastructure.Tests;
 /// </summary>
 public sealed class OcrTimeCardExtractorTests
 {
-    private static readonly OcrToolchain Toolchain = new();
+    private static readonly OcrToolchain Toolchain = new(NullLogger<OcrToolchain>.Instance);
     private static readonly Lazy<JsonElement?> ExtractedTimeCard02 = new(() =>
-        new OcrTimeCardExtractor(Toolchain).TryExtract(ReadExample("time-card-02.pdf")));
+        new OcrTimeCardExtractor(Toolchain, NullLogger<OcrTimeCardExtractor>.Instance).TryExtract(ReadExample("time-card-02.pdf")));
 
     [Fact]
     public void Recognizes_the_layout_and_extracts_all_five_pages()

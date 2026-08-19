@@ -1,4 +1,5 @@
 using System.Text.Json;
+using Microsoft.Extensions.Logging;
 using QuickFiller.Application.Contracts.TimeCard;
 
 namespace QuickFiller.Infrastructure.Extraction.TimeCard.Ocr;
@@ -13,10 +14,12 @@ public sealed class OcrTimeCardExtractor
     private static readonly JsonSerializerOptions JsonOptions = new() { PropertyNamingPolicy = null };
 
     private readonly OcrToolchain _toolchain;
+    private readonly ILogger<OcrTimeCardExtractor> _logger;
 
-    public OcrTimeCardExtractor(OcrToolchain toolchain)
+    public OcrTimeCardExtractor(OcrToolchain toolchain, ILogger<OcrTimeCardExtractor> logger)
     {
         _toolchain = toolchain;
+        _logger = logger;
     }
 
     public bool IsAvailable => _toolchain.IsAvailable();
@@ -25,6 +28,7 @@ public sealed class OcrTimeCardExtractor
     {
         if (!_toolchain.IsAvailable())
         {
+            _logger.LogWarning("OCR fallback indisponivel: pdftoppm/tesseract nao encontrados no PATH.");
             return null;
         }
 
@@ -33,9 +37,11 @@ public sealed class OcrTimeCardExtractor
         {
             pageTexts = _toolchain.RasterizeAndReadText(pdfBytes);
         }
-        catch
+        catch (Exception exception)
         {
-            return null; // poppler/tesseract falhou (pdf malformado, timeout, etc.) - degrada com graca.
+            // poppler/tesseract falhou (pdf malformado, timeout, etc.) - degrada com graca.
+            _logger.LogError(exception, "OCR fallback falhou ao rasterizar/ler o PDF.");
+            return null;
         }
 
         var pages = new List<PageResult>();
@@ -57,6 +63,7 @@ public sealed class OcrTimeCardExtractor
 
         if (!recognizedAny)
         {
+            _logger.LogWarning("OCR fallback rodou mas nenhuma pagina foi reconhecida pelo parser de Ponto Eletronico.");
             return null;
         }
 

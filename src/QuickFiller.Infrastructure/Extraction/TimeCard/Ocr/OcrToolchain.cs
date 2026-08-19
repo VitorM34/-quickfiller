@@ -1,5 +1,6 @@
 using System.Diagnostics;
 using System.Text.RegularExpressions;
+using Microsoft.Extensions.Logging;
 
 namespace QuickFiller.Infrastructure.Extraction.TimeCard.Ocr;
 
@@ -13,7 +14,16 @@ public sealed class OcrToolchain
     private static readonly Regex TrailingNumber = new(@"\d+$", RegexOptions.Compiled);
 
     // Evita que um binario externo travado deixe a transcricao presa em "processando" pra sempre.
-    private const int ProcessTimeoutMs = 60_000;
+    // Generoso de proposito: em ambientes com CPU bem limitada (ex: plano free do Render, 0.1 CPU),
+    // rasterizar+OCR uma pagina em 300dpi pode ser bem mais lento que em uma maquina de dev local.
+    private const int ProcessTimeoutMs = 180_000;
+
+    private readonly ILogger<OcrToolchain> _logger;
+
+    public OcrToolchain(ILogger<OcrToolchain> logger)
+    {
+        _logger = logger;
+    }
 
     public bool IsAvailable() => ExistsOnPath("pdftoppm") && ExistsOnPath("tesseract");
 
@@ -82,7 +92,7 @@ public sealed class OcrToolchain
             .Any(File.Exists);
     }
 
-    private static string RunProcess(string fileName, IEnumerable<string> args)
+    private string RunProcess(string fileName, IEnumerable<string> args)
     {
         var psi = new ProcessStartInfo(fileName)
         {
@@ -105,6 +115,7 @@ public sealed class OcrToolchain
         if (!process.WaitForExit(ProcessTimeoutMs))
         {
             TryKill(process);
+            _logger.LogError("{FileName} excedeu o tempo limite ({TimeoutMs}ms) e foi encerrado.", fileName, ProcessTimeoutMs);
             throw new InvalidOperationException($"{fileName} excedeu o tempo limite ({ProcessTimeoutMs}ms) e foi encerrado.");
         }
 
@@ -114,6 +125,7 @@ public sealed class OcrToolchain
 
         if (process.ExitCode != 0)
         {
+            _logger.LogError("{FileName} falhou (exit {ExitCode}): {Stderr}", fileName, process.ExitCode, stderr);
             throw new InvalidOperationException($"{fileName} falhou (exit {process.ExitCode}): {stderr}");
         }
 
