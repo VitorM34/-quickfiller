@@ -44,6 +44,18 @@ export function TimeCardEditor({ value, onChange }: Props) {
     }));
   }
 
+  const hasAnyDay = value.pages.some((page) => page.days.length > 0);
+
+  if (!hasAnyDay) {
+    return (
+      <p className="pdf-preview-missing">
+        Nenhum registro de ponto foi encontrado neste documento. Isso costuma acontecer quando o
+        tipo selecionado não corresponde ao conteúdo do PDF (ex: um holerite marcado como "Cartão
+        de ponto"). Troque o tipo acima para reprocessar, ou confira o PDF ao lado.
+      </p>
+    );
+  }
+
   return (
     <table className="editor-table">
       <thead>

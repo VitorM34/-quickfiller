@@ -322,6 +322,13 @@ function App() {
             </div>
 
             <div className="review-table">
+              <div className="review-header">
+                <span className="review-filename">
+                  {file?.name ?? recentes.find((r) => r.id === transcription.id)?.fileName ?? transcription.id}
+                </span>
+                <span className="status-badge status-badge-done">● Concluído</span>
+              </div>
+
               <div className="review-actions">
                 <button type="button" onClick={handleSave} disabled={isSaving}>
                   {isSaving ? "Salvando…" : "Salvar alterações"}
